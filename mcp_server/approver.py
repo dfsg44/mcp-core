@@ -8,6 +8,7 @@ Approvals can NOT be decided through MCP tools. A human runs, in an interactive 
     python3 mcp_server/server.py pending
     python3 mcp_server/server.py approve <id>      # prompts for the token (getpass)
     python3 mcp_server/server.py reject  <id>
+    python3 mcp_server/server.py approvals-ui [port]  # optional local web dashboard (127.0.0.1:8931)
 
 The token is never stored by the server (only its hash is configured) and the CLI refuses
 to run without an interactive TTY, so a model calling tools cannot approve its own requests.
@@ -48,6 +49,9 @@ def decide_as_human(approval_id: str, decision: str, token: str, note: str = "")
 
 def cli(argv: list[str]) -> int:
     cmd = argv[0]
+    if cmd == "approvals-ui":
+        import approvals_http
+        return approvals_http.serve(int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else approvals_http.DEFAULT_PORT)
     db_manager.init_db()
     if cmd == "approver-init":
         token = secrets.token_hex(32)

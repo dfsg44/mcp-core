@@ -392,7 +392,7 @@ def run_http(host: str, port: int) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) > 1 and sys.argv[1] in ("approve", "reject", "pending", "approver-init"):
+    if len(sys.argv) > 1 and sys.argv[1] in ("approve", "reject", "pending", "approver-init", "approvals-ui"):
         import approver
         sys.exit(approver.cli(sys.argv[1:]))
     cfg = load_config()
