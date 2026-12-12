@@ -164,7 +164,7 @@ This project consolidates multiple standalone MCP servers (desktop control, brow
 3. **STEP 2 — M2 (`modules/m2_device.py`)**:
    - Multi-root allowed filesystem sandbox (list/read/write/move/delete), process list, metrics, non-shell allowlisted terminal tool (OFF by default, timeout, approval queue for non-allowlisted commands), test & update README/`PROGRESS.md`.
 4. **STEP 2 — M3 (`modules/m3_browser.py`)**:
-   - Playwright/`playwright-cli` browser engine wrapper with strict domain allowlist and mandatory approval gate before form submit/login/purchase/publish, test & update README/`PROGRESS.md`.
+   - Playwright (Python sync API, persistent isolated profile) browser engine with strict domain allowlist and mandatory approval gate before form submit/login/purchase/publish, test & update README/`PROGRESS.md`.
 5. **STEP 2 — M4 (`modules/m4_business.py`)**:
    - YouTube drafts + approval-gated upload draft, freelance notes & proposal drafts, digital products analyzer/planner, approval-gated dispatch guard, test & update README/`PROGRESS.md`.
 6. **STEP 2 — M5 (`modules/m5_desktop.py`)**:

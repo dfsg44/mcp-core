@@ -47,5 +47,7 @@
 - [x] `capabilities_check` + `session_start` bootstrap tools.
 - [x] Terminal argument policy + scrubbed child env.
 - [x] Removed committed `__pycache__`.
-- Tests: `python3 -m unittest discover -s mcp_server -p "test*.py"` -> 33 passed.
-- Open: HTTP approvals dashboard, JARKOS import hardening review, browser profile isolation.
+- Tests: `python3 -m unittest discover -s mcp_server -p "test*.py"` -> 36 passed.
+- [x] M3 rewritten on Playwright's Python API (`m3_engine.py` worker thread + persistent profile): fast snapshot with refs, auto-wait/auto-scroll click fallbacks, `browser_fill_form`, `browser_run_steps`, `browser_diagnose`; secret fields blocked; real-Chrome e2e tests (`test_m3_browser.py`).
+- [x] Fixed allowlist bypass via HTTP redirects (post-action guard).
+- Open: HTTP approvals dashboard, JARKOS import hardening review.
