@@ -71,3 +71,9 @@ MCP_BUILD_MODE=public python3 mcp_server/server.py --check
 ```
 
 See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), and [LICENSE](LICENSE) (MIT).
+
+## Overview
+
+![Architecture](docs/images/architecture.svg)
+
+Modules, tools, security model and known limitations: [docs/OVERVIEW.md](docs/OVERVIEW.md).

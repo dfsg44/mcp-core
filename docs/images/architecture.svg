@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="sans-serif" font-size="14">
+<rect width="760" height="420" fill="#ffffff"/>
+<text x="380" y="28" text-anchor="middle" font-size="18" font-weight="bold">MCP Core — Local-First Modular Architecture</text>
+<rect x="30" y="50" width="700" height="60" rx="8" fill="#eef3ff" stroke="#4a6fd8"/>
+<text x="380" y="75" text-anchor="middle" font-weight="bold">MCP clients (Claude, Gemini, any MCP client)</text>
+<text x="380" y="96" text-anchor="middle" fill="#444">Bearer token on /mcp and /sse, all /api routes protected (401 without token)</text>
+<path d="M380 110 V140" stroke="#333" stroke-width="2"/>
+<rect x="30" y="140" width="700" height="60" rx="8" fill="#f4f4f4" stroke="#777"/>
+<text x="380" y="165" text-anchor="middle" font-weight="bold">TypeScript proxy (Express) → Python MCP server</text>
+<text x="380" y="186" text-anchor="middle" fill="#444">Input validation, per-tool rate limit, redacted audit log, approval gate</text>
+<path d="M380 200 V230" stroke="#333" stroke-width="2"/>
+<rect x="30" y="230" width="130" height="90" rx="8" fill="#e8f7ec" stroke="#2f9e57"/>
+<text x="95" y="255" text-anchor="middle" font-weight="bold">M1 Core</text>
+<text x="95" y="275" text-anchor="middle" fill="#444">memory, tasks,</text><text x="95" y="293" text-anchor="middle" fill="#444">approvals, resume</text>
+<rect x="170" y="230" width="130" height="90" rx="8" fill="#fff6e5" stroke="#d98a00"/>
+<text x="235" y="255" text-anchor="middle" font-weight="bold">M2 Device</text>
+<text x="235" y="275" text-anchor="middle" fill="#444">files, processes,</text><text x="235" y="293" text-anchor="middle" fill="#444">allowlisted shell</text>
+<rect x="310" y="230" width="130" height="90" rx="8" fill="#fff6e5" stroke="#d98a00"/>
+<text x="375" y="255" text-anchor="middle" font-weight="bold">M3 Browser</text>
+<text x="375" y="275" text-anchor="middle" fill="#444">domain allowlist,</text><text x="375" y="293" text-anchor="middle" fill="#444">approval on submit</text>
+<rect x="450" y="230" width="130" height="90" rx="8" fill="#fff6e5" stroke="#d98a00"/>
+<text x="515" y="255" text-anchor="middle" font-weight="bold">M4 Business</text>
+<text x="515" y="275" text-anchor="middle" fill="#444">drafts only,</text><text x="515" y="293" text-anchor="middle" fill="#444">publish needs approval</text>
+<rect x="590" y="230" width="140" height="90" rx="8" fill="#fdeaea" stroke="#c0392b"/>
+<text x="660" y="255" text-anchor="middle" font-weight="bold">M5 Desktop</text>
+<text x="660" y="275" text-anchor="middle" fill="#444">optional, off</text><text x="660" y="293" text-anchor="middle" fill="#444">by default</text>
+<path d="M95 320 V350 M235 320 V350 M375 320 V350 M515 320 V350 M660 320 V350" stroke="#333" stroke-width="2"/>
+<rect x="30" y="350" width="700" height="48" rx="8" fill="#eef3ff" stroke="#4a6fd8"/>
+<text x="380" y="372" text-anchor="middle" font-weight="bold">SQLite (local) + audit log</text>
+<text x="380" y="390" text-anchor="middle" fill="#444">Public build = M1 read-only tools only (M2–M5 excluded)</text>
+</svg>
