@@ -172,7 +172,11 @@ def serve(port: int = DEFAULT_PORT) -> int:
         print(f"Set {approver.ENV_HASH} first (run `server.py approver-init`).", file=sys.stderr)
         return 2
     db_manager.init_db()
-    srv = make_server(port)
+    try:
+        srv = make_server(port)
+    except OSError as exc:
+        print(f"Cannot bind 127.0.0.1:{port} ({exc.strerror}). An approvals UI may already be running; stop it or pass another port.", file=sys.stderr)
+        return 5
     print(f"Approvals UI on http://127.0.0.1:{srv.server_port}  (Ctrl+C to stop)")
     try:
         srv.serve_forever()
