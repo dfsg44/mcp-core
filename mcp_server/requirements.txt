@@ -1,0 +1,3 @@
+# Python >= 3.11 required.
+# This MCP server uses Python standard library modules exclusively (sqlite3, http.server, json, hmac, hashlib, pathlib, subprocess).
+# Zero third-party PyPI runtime packages are required.

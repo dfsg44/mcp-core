@@ -1,0 +1,6 @@
+{
+  "name": "MCP Core Python",
+  "description": "منصة تحكم شاملة وخادم Python MCP للربط بالبيانات المحلية والملفات والطرفية وقواعد البيانات مع عقل ذكاء اصطناعي ونظام تثبيت سحابي مستقل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

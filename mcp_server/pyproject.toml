@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-core-python"
+version = "1.0.0"
+description = "Universal Python MCP server for local data, filesystem, terminal, SQLite, services, and cloud control."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.2.0",
+    "uvicorn>=0.32.0",
+    "starlette>=0.41.0",
+    "pydantic>=2.9.0",
+]
+
+[project.scripts]
+mcp-core = "server:main"

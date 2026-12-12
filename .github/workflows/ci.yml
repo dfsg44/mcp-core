@@ -1,0 +1,55 @@
+name: CI Security & Test Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Node dependencies cleanly
+        run: npm install
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Production Vite build
+        run: npm run build
+
+      - name: Run TypeScript unit & API auth tests
+        run: npm test
+
+      - name: Run all Python MCP modular & security tests
+        run: python3 -m unittest discover -s mcp_server -p "test*.py" -v
+
+      - name: Verify Python MCP public build excludes M2-M5
+        env:
+          MCP_BUILD_MODE: public
+          MCP_ENABLE_M2: "true"
+          MCP_ENABLE_M3: "true"
+          MCP_ENABLE_M4: "true"
+          MCP_ENABLE_M5_DESKTOP: "true"
+        run: python3 mcp_server/server.py --check
+
+      - name: Verify Python MCP cloud self-check
+        env:
+          MCP_BUILD_MODE: cloud
+          MCP_ENABLE_LOCAL_EXEC: "false"
+        run: python3 mcp_server/server.py --check
