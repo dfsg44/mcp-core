@@ -126,7 +126,7 @@ class M2DeviceTestSuite(unittest.TestCase):
             approval_id = apr_ctx.exception.details["approvalId"]
 
         # Approving executes once with shell=False
-        mcp_server.call_tool("approval_approve", {"approvalId": approval_id})
+        db_manager.decide_approval(approval_id, "approved", decided_by="test-human")
         with patch("modules.m2_device.subprocess.run") as mock_run:
             mock_run.return_value = subprocess.CompletedProcess(args=["uname", "-a"], returncode=0, stdout="Linux\n", stderr="")
             ok_res = mcp_server.call_tool("device_terminal_run", {"command": "uname -a", "approvalId": approval_id})

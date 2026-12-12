@@ -40,3 +40,12 @@
 ## Known Problems / Notes
 - On hosts without `xdotool` or `scrot` installed (such as headless containers), M5 tools return structured error `DESKTOP_TOOL_UNAVAILABLE` (`503`) cleanly when `MCP_ENABLE_M5_DESKTOP=true` is enabled.
 - `M4` external publish/apply/pay execution (`business_execute_approved_action`) verifies & consumes SQLite approval records and returns an honest draft/adapter-stub state (`adapterStub: true`) rather than claiming live third-party OAuth/payment execution.
+
+
+## Maintainer update (post-M5 hardening)
+- [x] Human-only approvals (CLI + token hash), state machine, replay blocked.
+- [x] `capabilities_check` + `session_start` bootstrap tools.
+- [x] Terminal argument policy + scrubbed child env.
+- [x] Removed committed `__pycache__`.
+- Tests: `python3 -m unittest discover -s mcp_server -p "test*.py"` -> 33 passed.
+- Open: HTTP approvals dashboard, JARKOS import hardening review, browser profile isolation.

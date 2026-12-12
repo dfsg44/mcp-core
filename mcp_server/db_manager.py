@@ -791,6 +791,11 @@ def decide_approval(approval_id: str, decision: str, decided_by: str = "operator
         row = conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id.strip(),)).fetchone()
         if not row:
             raise ValueError(f"Approval not found: {approval_id}")
+        allowed_from = {"approved": ("pending",), "rejected": ("pending",), "consumed": ("approved",)}
+        if row["status"] not in allowed_from[decision]:
+            raise PermissionError(
+                f"Invalid approval transition: {row['status']} -> {decision} (approvals are single-use and cannot be re-decided)."
+            )
         conn.execute(
             """
             UPDATE approvals

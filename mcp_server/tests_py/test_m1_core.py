@@ -80,10 +80,10 @@ class M1CoreTestSuite(unittest.TestCase):
             "approval_request",
             {"domain": "device", "action": "terminal", "summary": "Run curl", "riskLevel": "destructive"},
         )
-        approved = mcp_server.call_tool("approval_approve", {"approvalId": req["id"], "note": "Verified safe"})
+        approved = db_manager.decide_approval(req["id"], "approved", decided_by="test-human", note="Verified safe")
         self.assertEqual(approved["status"], "approved")
 
-        rejected = mcp_server.call_tool("approval_reject", {"approvalId": req2["id"], "note": "Too broad"})
+        rejected = db_manager.decide_approval(req2["id"], "rejected", decided_by="test-human", note="Too broad")
         self.assertEqual(rejected["status"], "rejected")
 
         pending_only = mcp_server.call_tool("approval_list", {"status": "pending"})

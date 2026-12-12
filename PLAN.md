@@ -70,8 +70,6 @@ This project consolidates multiple standalone MCP servers (desktop control, brow
 | `task_plan_mission` | Break down a goal into ordered mission subtasks stored in SQLite. | `write` |
 | `approval_request` | Queue a sensitive action for explicit human operator approval before execution. | `write` |
 | `approval_list` | List pending, approved, or rejected approval queue entries. | `read` |
-| `approval_approve` | Explicitly approve a pending approval queue request by ID. | `write` |
-| `approval_reject` | Reject a pending approval queue request with a recorded reason. | `write` |
 | `session_checkpoint_save` | Save a resumable session checkpoint with state summary and next step. | `write` |
 | `session_checkpoint_get` | Retrieve the latest or recent saved session resume checkpoints. | `read` |
 | `session_checkpoint_ack` | Acknowledge and mark a saved session checkpoint as resumed/consumed. | `write` |
@@ -149,7 +147,7 @@ This project consolidates multiple standalone MCP servers (desktop control, brow
    - Snapshot, navigate, type, click, screenshot, and tabs validation & backend adapter tests.
 5. **M4 Content & Business Tests (`tests_py/test_m4_business.py`)**:
    - Draft creation works offline (`youtube_draft_bundle`, `freelance_notes_save`, `digital_product_plan`).
-   - Any publish/upload-send/apply/pay step creates a pending approval and is **blocked** until an explicit `approval_approve` exists.
+   - Any publish/upload-send/apply/pay step creates a pending approval and is **blocked** until a **human** approves it via the CLI (`server.py approve <id>`, token-gated, TTY only). Models cannot approve.
 6. **M5 Desktop Tests (`tests_py/test_m5_desktop.py`)**:
    - Strictly disabled by default (`MCP_ENABLE_M5_DESKTOP=false`) and excluded in `public`/`cloud` modes.
    - When enabled, uses `xdotool` with `shell=False` argv arrays (verified via `subprocess.run` mock) and logs without leaking typed text.
@@ -173,3 +171,10 @@ This project consolidates multiple standalone MCP servers (desktop control, brow
    - Flag-gated (`MCP_ENABLE_M5_DESKTOP=false` default) `xdotool`/screenshot wrapper (`shell=False`, no typed secrets logged), test & update README/`PROGRESS.md`.
 7. **STEP 3 — Final Integration, Public Build Verification & CI**:
    - Run full Python test suite, TypeScript `npm test`, `npm run lint`, `compile_applet`, `.github/workflows/ci.yml` check, update `PROGRESS.md` and report exact counts.
+
+
+## Update: human-only approvals, bootstrap tools, terminal arg policy
+- `approval_approve`/`approval_reject` removed from MCP; decisions go through `approver.py` (CLI, TTY + token hash `MCP_APPROVER_TOKEN_SHA256`).
+- Approvals follow a strict state machine (pending -> approved/rejected, approved -> consumed once); no replay.
+- New read-only tools: `capabilities_check`, `session_start` (also in the public build).
+- `device_terminal_run`: argument policy (no interpreter flags, read-only git subcommands, no `find -exec`, paths confined to allowed roots), secret env vars scrubbed from child processes.

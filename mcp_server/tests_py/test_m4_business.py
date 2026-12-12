@@ -56,7 +56,7 @@ class M4BusinessTestSuite(unittest.TestCase):
             )
 
         # Explicitly approve -> dispatch stub unlocks once
-        mcp_server.call_tool("approval_approve", {"approvalId": approval_id})
+        db_manager.decide_approval(approval_id, "approved", decided_by="test-human")
         approved_res = mcp_server.call_tool(
             "business_execute_approved_action",
             {"draftId": draft_id, "actionType": "publish", "approvalId": approval_id},

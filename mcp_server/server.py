@@ -392,6 +392,9 @@ def run_http(host: str, port: int) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] in ("approve", "reject", "pending", "approver-init"):
+        import approver
+        sys.exit(approver.cli(sys.argv[1:]))
     cfg = load_config()
     parser = argparse.ArgumentParser(description="MCP Core Unified Modular Python Server")
     parser.add_argument("--transport", choices=["stdio", "http"], default="stdio")

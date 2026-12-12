@@ -25,6 +25,69 @@ from system_bridge import get_running_processes, get_system_metrics, validate_lo
 
 _SHELL_META_RE = re.compile(r"[;&|`$<>]")
 
+_SECRET_ENV_MARKERS = ("TOKEN", "SECRET", "KEY", "PASSWORD", "CREDENTIAL", "MCP_")
+_PATH_ARG_BINARIES = {"cat", "head", "tail", "wc", "ls", "file", "stat", "du"}
+_GIT_READONLY = {"status", "log", "diff", "show", "branch", "rev-parse", "describe", "ls-files", "remote"}
+_GIT_BAD_FLAGS = ("-c", "--exec-path", "--upload-pack", "--receive-pack", "--output", "--ext-diff", "--config-env", "-C", "--git-dir", "--work-tree")
+_FIND_BAD_FLAGS = ("-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprintf", "-fls")
+
+
+def _scrubbed_env() -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not any(marker in k.upper() for marker in _SECRET_ENV_MARKERS)
+    }
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def _inside_roots(raw: str, config: ServerConfig) -> bool:
+    roots = [r.resolve() for r in config.allowed_roots] or [config.workspace_root.resolve()]
+    cand = Path(raw).expanduser()
+    if not cand.is_absolute():
+        cand = roots[0] / cand
+    cand = cand.resolve()
+    return any(cand == r or r in cand.parents for r in roots)
+
+
+def enforce_arg_policy(binary: str, argv: list[str], config: ServerConfig) -> None:
+    """Allowlisting a binary name is not enough: block interpreter/exec escape hatches and out-of-root paths."""
+    args = argv[1:]
+
+    if binary in _PATH_ARG_BINARIES:
+        for a in args:
+            if a.startswith("-"):
+                continue
+            if not _inside_roots(a, config):
+                raise PolicyDeniedError(f"Path argument '{a}' is outside allowed roots.", code="ARG_PATH_OUTSIDE_ROOTS")
+
+    if binary.startswith("python"):
+        if not args or args[0] in ("--version", "-V"):
+            return
+        if args[0].startswith("-"):
+            raise PolicyDeniedError("Interpreter flags (-c, -m, -i ...) are blocked; only script files inside allowed roots may run.", code="INTERPRETER_FLAG_BLOCKED")
+        if not args[0].endswith(".py") or not _inside_roots(args[0], config):
+            raise PolicyDeniedError("Only .py scripts inside allowed roots may be run.", code="INTERPRETER_SCRIPT_BLOCKED")
+        return
+
+    if binary == "git":
+        for a in args:
+            if a in _GIT_BAD_FLAGS or a.startswith(("-c", "--exec", "--upload-pack", "--output", "--config-env")):
+                raise PolicyDeniedError(f"git flag '{a}' is blocked.", code="GIT_FLAG_BLOCKED")
+        sub = next((a for a in args if not a.startswith("-")), "")
+        if sub not in _GIT_READONLY:
+            raise PolicyDeniedError(f"git subcommand '{sub or '?'}' is not allowed (read-only subcommands only).", code="GIT_SUBCOMMAND_BLOCKED")
+        return
+
+    if binary == "find":
+        for a in args:
+            if a in _FIND_BAD_FLAGS:
+                raise PolicyDeniedError(f"find action '{a}' is blocked.", code="FIND_ACTION_BLOCKED")
+
+    if binary in ("sh", "bash", "zsh", "dash", "env", "xargs", "nohup", "sudo", "su", "perl", "ruby", "node", "awk", "sed"):
+        raise PolicyDeniedError(f"'{binary}' can execute arbitrary code and is blocked even if allowlisted.", code="BINARY_BLOCKED")
+
 
 def _resolve_in_allowed_roots(raw_path: str, config: ServerConfig, allow_root_itself: bool = True) -> tuple[Path, Path]:
     if "\x00" in raw_path:
@@ -193,6 +256,8 @@ def _handle_terminal_run(args: dict[str, Any], config: ServerConfig) -> dict[str
         raise SchemaValidationError("Empty command is not allowed.", "command")
 
     binary = Path(argv[0]).name
+    if binary in config.command_allowlist:
+        enforce_arg_policy(binary, argv, config)
     if binary not in config.command_allowlist:
         approval_id = str(args.get("approvalId", "") or "").strip()
         if not approval_id:
@@ -228,7 +293,7 @@ def _handle_terminal_run(args: dict[str, Any], config: ServerConfig) -> dict[str
         capture_output=True,
         text=True,
         timeout=timeout_sec,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        env=_scrubbed_env(),
     )
     return {
         "command": binary,

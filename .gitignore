@@ -13,3 +13,7 @@ data/
 *.db
 *.sqlite*
 node_modules/
+
+__pycache__/
+*.pyc
+*.corrupt-bak

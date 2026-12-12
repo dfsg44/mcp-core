@@ -94,7 +94,7 @@ class M3BrowserTestSuite(unittest.TestCase):
 
             # Explicit approval unblocks that exact action once
             approval_id = type_ctx.exception.details["approvalId"]
-            mcp_server.call_tool("approval_approve", {"approvalId": approval_id})
+            db_manager.decide_approval(approval_id, "approved", decided_by="test-human")
             ok = mcp_server.call_tool(
                 "browser_type",
                 {"selector": "#password", "text": "SuperSecret123", "submit": True, "approvalId": approval_id},
