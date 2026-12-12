@@ -36,8 +36,9 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MCP 
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#8881;padding:.5rem;border-radius:6px}
 button{padding:.4rem .9rem;margin-right:.4rem;cursor:pointer}.ok{color:#1a7f37}.no{color:#b42318}</style></head><body>
 <h2>Pending approvals</h2>
-<p><input id="tok" type="password" placeholder="Approver token" size="40" autocomplete="off">
-<button id="go">Load</button> <span id="msg"></span></p><div id="list"></div>
+<form id="f" autocomplete="on"><input type="text" name="username" value="approver" autocomplete="username" hidden>
+<input id="tok" name="password" type="password" placeholder="Approver token" size="40" autocomplete="current-password">
+<button id="go" type="submit">Load</button> <span id="msg"></span></form><div id="list"></div>
 <script>
 let T = '';
 const $ = id => document.getElementById(id);
@@ -48,10 +49,11 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || r.status);
   return j;
 }
-async function load() {
-  T = $('tok').value;
+async function load(quiet) {
+  T = $('tok').value || T;
   try {
     const rows = await api('/api/pending'); const box = $('list'); box.textContent = '';
+    document.title = rows.length ? '(' + rows.length + ') MCP approvals' : 'MCP approvals';
     say(rows.length ? rows.length + ' pending' : 'Nothing pending', 'ok');
     for (const a of rows) {
       const d = document.createElement('div'); d.className = 'card';
@@ -64,13 +66,15 @@ async function load() {
       yes.onclick = () => decide(a.id, 'approved'); no.onclick = () => decide(a.id, 'rejected');
       d.append(h, s, p, idl, document.createElement('br'), yes, no); box.append(d);
     }
-  } catch (e) { say(e.message, 'no'); }
+  } catch (e) { if (!quiet) say(e.message, 'no'); }
 }
 async function decide(id, decision) {
   try { await api('/api/decide', {id, decision}); await load(); say(decision, decision === 'approved' ? 'ok' : 'no'); }
   catch (e) { say(e.message, 'no'); }
 }
-$('go').onclick = load;
+$('f').onsubmit = e => { e.preventDefault(); load(); };
+$('tok').addEventListener('change', () => { if ($('tok').value) load(); });
+setInterval(() => { if (T) load(true); }, 4000);
 </script></body></html>"""
 
 
@@ -164,6 +168,25 @@ def make_server(port: int = DEFAULT_PORT) -> http.server.ThreadingHTTPServer:
     return http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
+def _notify_loop() -> None:
+    """Desktop notification (notify-send) for each new pending approval. Best effort, never raises."""
+    import shutil
+    import subprocess
+
+    seen: set[str] = set()
+    exe = shutil.which("notify-send")
+    while True:
+        try:
+            for a in db_manager.list_approvals(status="pending", limit=50):
+                if a["id"] not in seen:
+                    seen.add(a["id"])
+                    if exe:
+                        subprocess.run([exe, "-u", "critical", "Approval needed", f"{a['domain']}/{a['action']}: {a['summary'][:120]}"], timeout=5, check=False)
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(4)
+
+
 def serve(port: int = DEFAULT_PORT) -> int:
     if not sys.stdin.isatty():
         print("Refusing: the approvals UI must be started by a human in an interactive terminal (TTY).", file=sys.stderr)
@@ -178,6 +201,7 @@ def serve(port: int = DEFAULT_PORT) -> int:
         print(f"Cannot bind 127.0.0.1:{port} ({exc.strerror}). An approvals UI may already be running; stop it or pass another port.", file=sys.stderr)
         return 5
     print(f"Approvals UI on http://127.0.0.1:{srv.server_port}  (Ctrl+C to stop)")
+    threading.Thread(target=_notify_loop, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
