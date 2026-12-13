@@ -148,12 +148,169 @@ const READ_ONLY_DECLARATIONS: FunctionDeclaration[] = [
     },
   },
   {
-    name: 'jarvis_diagnostic',
-    description: 'Run a full read-only JARVIS diagnostic across hardware metrics, processes, SQLite service registry, database tables, and recent logs.',
+    name: 'memory_delete',
+    description: 'Delete an outdated or incorrect remembered fact by key.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        scope: { type: Type.STRING, description: 'Diagnostic scope, default full.' },
+        key: { type: Type.STRING, description: 'Key to delete from memory.' },
+      },
+      required: ['key'],
+    },
+  },
+  {
+    name: 'task_plan_mission',
+    description: 'Break a complex multi-step user goal into tracked mission steps in SQLite so they can be executed autonomously.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        missionTitle: { type: Type.STRING, description: 'Clear mission name.' },
+        steps: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: 'Ordered concrete action steps.',
+        },
+        project: { type: Type.STRING, description: 'Project category name.' },
+      },
+      required: ['missionTitle', 'steps'],
+    },
+  },
+  {
+    name: 'task_add',
+    description: 'Create a single tracked autonomous task in SQLite.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'Task title.' },
+        description: { type: Type.STRING, description: 'Task details.' },
+        priority: { type: Type.STRING, description: 'low, normal, high, or urgent.' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'task_list',
+    description: 'List tracked tasks and missions (todo or done).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, description: 'Filter: todo, done, or empty for all.' },
+        limit: { type: Type.INTEGER, description: 'Max tasks to return.' },
+      },
+    },
+  },
+  {
+    name: 'task_complete',
+    description: 'Mark an autonomous task as completed with a concise outcome note.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        taskId: { type: Type.INTEGER, description: 'Numeric task ID.' },
+        outcomeNote: { type: Type.STRING, description: 'Summary of what was achieved.' },
+      },
+      required: ['taskId'],
+    },
+  },
+  {
+    name: 'session_checkpoint_save',
+    description: 'Save a resumable autonomous checkpoint summarizing current progress and exact next step.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'Checkpoint title.' },
+        summary: { type: Type.STRING, description: 'What has been completed so far.' },
+        nextStep: { type: Type.STRING, description: 'Exact next action to resume.' },
+      },
+      required: ['title', 'summary', 'nextStep'],
+    },
+  },
+  {
+    name: 'session_checkpoint_get',
+    description: 'Read saved session checkpoints.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, description: 'pending, acked, or empty.' },
+        limit: { type: Type.INTEGER, description: 'Max checkpoints to return.' },
+      },
+    },
+  },
+  {
+    name: 'session_checkpoint_ack',
+    description: 'Acknowledge a checkpoint once resumed or resolved.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        checkpointId: { type: Type.STRING, description: 'Checkpoint ID (e.g. chk_...).' },
+      },
+      required: ['checkpointId'],
+    },
+  },
+  {
+    name: 'lesson_add',
+    description: 'Record a reusable engineering or operational lesson learned for future autonomous tasks.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'Short lesson title.' },
+        lesson: { type: Type.STRING, description: 'What was learned and how to apply it.' },
+        category: { type: Type.STRING, description: 'Category such as engineering or operations.' },
+      },
+      required: ['title', 'lesson'],
+    },
+  },
+  {
+    name: 'lesson_list',
+    description: 'Recall recorded lessons learned.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        limit: { type: Type.INTEGER, description: 'Max lessons to retrieve.' },
+      },
+    },
+  },
+  {
+    name: 'approval_request',
+    description: 'Queue a human-in-the-loop approval request when an action requires explicit operator permission or confirmation.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        domain: { type: Type.STRING, description: 'Domain such as files, terminal, services, or business.' },
+        action: { type: Type.STRING, description: 'Action identifier.' },
+        summary: { type: Type.STRING, description: 'Clear Arabic/English explanation of why approval is requested.' },
+        riskLevel: { type: Type.STRING, description: 'read, write, or destructive.' },
+      },
+      required: ['domain', 'action', 'summary'],
+    },
+  },
+  {
+    name: 'approval_list',
+    description: 'List pending or decided operator approval requests.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, description: 'pending, approved, rejected, or empty.' },
+        limit: { type: Type.INTEGER, description: 'Max rows.' },
+      },
+    },
+  },
+  {
+    name: 'daily_summary_radar',
+    description: 'Get a unified autonomous radar summary of tasks, approvals, checkpoints, and lessons.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        accountEmail: { type: Type.STRING, description: 'Operator email.' },
+      },
+    },
+  },
+  {
+    name: 'jarvis_diagnostic',
+    description: 'Run a full read-only JARVIS diagnostic across radar summary, SQLite service registry, and database tables.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        accountEmail: { type: Type.STRING, description: 'Operator email.' },
       },
     },
   },
@@ -171,18 +328,43 @@ const READ_ONLY_DECLARATIONS: FunctionDeclaration[] = [
   },
 ];
 
-const FILES_WRITE_DECLARATION: FunctionDeclaration = {
-  name: 'fs_write_file',
-  description: 'Write or create a file inside the project workspace (requires files_write approval).',
-  parameters: {
-    type: Type.OBJECT,
-    properties: {
-      path: { type: Type.STRING, description: 'Relative path to save.' },
-      content: { type: Type.STRING, description: 'UTF-8 file contents.' },
+const FILES_WRITE_DECLARATIONS: FunctionDeclaration[] = [
+  {
+    name: 'fs_write_file',
+    description: 'Write or create a file inside the project workspace (requires files_write approval).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        path: { type: Type.STRING, description: 'Relative path to save.' },
+        content: { type: Type.STRING, description: 'UTF-8 file contents.' },
+      },
+      required: ['path', 'content'],
     },
-    required: ['path', 'content'],
   },
-};
+  {
+    name: 'device_fs_move',
+    description: 'Move or rename a file or directory inside the project workspace (requires files_write approval).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        sourcePath: { type: Type.STRING, description: 'Current relative path.' },
+        destinationPath: { type: Type.STRING, description: 'Target relative path.' },
+      },
+      required: ['sourcePath', 'destinationPath'],
+    },
+  },
+  {
+    name: 'fs_delete_path',
+    description: 'Delete a file or subdirectory inside the workspace (requires files_write approval).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        path: { type: Type.STRING, description: 'Relative path to delete.' },
+      },
+      required: ['path'],
+    },
+  },
+];
 
 const SERVICE_REGISTRY_DECLARATION: FunctionDeclaration = {
   name: 'service_registry_update',
@@ -224,7 +406,7 @@ const LOCAL_DB_QUERY_DECLARATION: FunctionDeclaration = {
 function getAllowedDeclarations(capabilities: CapabilityId[], localExecEnabled: boolean): FunctionDeclaration[] {
   const decls = [...READ_ONLY_DECLARATIONS];
   if (capabilities.includes('files_write')) {
-    decls.push(FILES_WRITE_DECLARATION);
+    decls.push(...FILES_WRITE_DECLARATIONS);
   }
   if (capabilities.includes('services_admin')) {
     decls.push(SERVICE_REGISTRY_DECLARATION);
@@ -259,6 +441,14 @@ async function executeValidatedTool(
     const p = normalizeWorkspacePath(String(rawArgs.path ?? ''));
     return callPythonMcpTool(name, { ...rawArgs, path: p });
   }
+  if (name === 'device_fs_move') {
+    if (!capabilities.includes('files_write')) {
+      throw new Error('صلاحية نقل أو تعديل الملفات غير معتمدة لهذا الحساب.');
+    }
+    const src = normalizeWorkspacePath(String(rawArgs.sourcePath ?? ''));
+    const dst = normalizeWorkspacePath(String(rawArgs.destinationPath ?? ''));
+    return callPythonMcpTool(name, { sourcePath: src, destinationPath: dst });
+  }
   if (name === 'terminal_execute') {
     if (!localExecEnabled) {
       throw new Error('تنفيذ الأوامر الطرفية محذوف في البناء السحابي ومتاح محلياً فقط.');
@@ -287,8 +477,17 @@ async function executeValidatedTool(
     }
     return callPythonMcpTool(name, rawArgs);
   }
-  if (name === 'memory_remember' || name === 'memory_recall') {
+  if (
+    name === 'memory_remember' ||
+    name === 'memory_recall' ||
+    name === 'memory_delete' ||
+    name === 'daily_summary_radar' ||
+    name === 'jarvis_diagnostic'
+  ) {
     return callPythonMcpTool(name, { ...rawArgs, accountEmail });
+  }
+  if (name === 'approval_request') {
+    return callPythonMcpTool(name, { ...rawArgs, requestedBy: accountEmail });
   }
   return callPythonMcpTool(name, rawArgs);
 }
@@ -297,6 +496,7 @@ export async function runAiBrainCommand(
   prompt: string,
   accountEmail: string,
   accountName?: string,
+  autonomousMode: 'auto' | 'assist' = 'auto',
 ): Promise<AiBrainResult> {
   if (resolveBuildMode(process.env) === 'public') {
     throw new Error('نواة الذكاء الاصطناعي التفاعلية غير متاحة في البناء العام للقراءة فقط (public read-only build).');
@@ -319,15 +519,31 @@ export async function runAiBrainCommand(
 
   const localExecEnabled = isLocalOnlyBuild(process.env);
 
-  const [accountRes, factsRes] = await Promise.all([
+  const [accountRes, factsRes, turnsRes, radarRes] = await Promise.all([
     callDbBridge<{ account: { capabilities?: CapabilityId[]; approvalStatus?: string } | null }>('get_account', {
       email: accountEmail,
     }).catch(() => ({ account: null })),
     callDbBridge<{ memories: Array<{ memory_key: string; memory_value: string }> }>('get_memories', {
       accountEmail,
       kind: 'fact',
-      limit: 12,
+      limit: 15,
     }).catch(() => ({ memories: [] })),
+    callDbBridge<{ memories: Array<{ memory_key: string; memory_value: string }> }>('get_memories', {
+      accountEmail,
+      kind: 'turn',
+      limit: 6,
+    }).catch(() => ({ memories: [] })),
+    callDbBridge<{
+      tasks?: Array<{ id: number; title: string; status: string; priority: string }>;
+      approvals?: Array<{ id: string; summary: string; status: string }>;
+      checkpoints?: Array<{ id: string; title: string; next_step: string; status: string }>;
+      lessons?: Array<{ title: string; lesson: string }>;
+    }>('radar', { accountEmail }).catch((): {
+      tasks?: Array<{ id: number; title: string; status: string; priority: string }>;
+      approvals?: Array<{ id: string; summary: string; status: string }>;
+      checkpoints?: Array<{ id: string; title: string; next_step: string; status: string }>;
+      lessons?: Array<{ title: string; lesson: string }>;
+    } => ({})),
   ]);
 
   const capabilities: CapabilityId[] =
@@ -342,23 +558,70 @@ export async function runAiBrainCommand(
       ? factsRes.memories.map((m) => `- ${m.memory_key}: ${m.memory_value}`).join('\n')
       : 'لا توجد حقائق محفوظة بعد لهذا الحساب.';
 
+  const recentTurns = [...turnsRes.memories].reverse();
+  const historySummary =
+    recentTurns.length > 0
+      ? recentTurns
+          .map((m) => `${m.memory_key === 'prompt' ? 'المشغّل' : 'جارفِس'}: ${m.memory_value}`)
+          .join('\n')
+      : 'لا يوجد سجل محادثة سابق.';
+
+  const openTasks = (radarRes.tasks || []).filter((t) => t.status !== 'done').slice(0, 8);
+  const pendingApprovals = (radarRes.approvals || []).filter((a) => a.status === 'pending').slice(0, 5);
+  const pendingCheckpoints = (radarRes.checkpoints || []).filter((c) => c.status === 'pending').slice(0, 3);
+  const recentLessons = (radarRes.lessons || []).slice(0, 5);
+
+  const autonomousContext = [
+    openTasks.length > 0
+      ? `المهام المفتوحة حالياً:\n${openTasks.map((t) => `- [#${t.id}] (${t.priority}) ${t.title}`).join('\n')}`
+      : 'لا توجد مهام مفتوحة حالياً.',
+    pendingApprovals.length > 0
+      ? `طلبات موافقة معلّقة:\n${pendingApprovals.map((a) => `- [${a.id}] ${a.summary}`).join('\n')}`
+      : '',
+    pendingCheckpoints.length > 0
+      ? `نقاط استئناف نشطة:\n${pendingCheckpoints.map((c) => `- [${c.id}] ${c.title} -> الخطوة التالية: ${c.next_step}`).join('\n')}`
+      : '',
+    recentLessons.length > 0
+      ? `دروس مستفادة سابقة:\n${recentLessons.map((l) => `- ${l.title}: ${l.lesson}`).join('\n')}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
   let activeModel = models.primary;
   const operatorLabel = accountName ? `${accountName} (${accountEmail})` : accountEmail;
   const modeLabel = localExecEnabled
     ? 'الوضع المحلي (Local-Only Exec Active)'
-    : 'البناء السحابي الآمن (بدون تنفيذ طرفي أو SQL خام)';
+    : 'البناء السحابي الآمن (بدون Shell/SQL خام)';
 
-  const systemInstruction = `أنت نظام جارفِس (J.A.R.V.I.S) — العقل التنفيذي لمنصة MCP Core Python.
-أسلوبك: حازم، رصين، دقيق للغاية، ومباشر كمساعد هندسي تنفيذي. خاطب المشغّل بلطف واحترام (${operatorLabel}).
+  const autonomyDirective =
+    autonomousMode === 'auto'
+      ? `أسلوب العمل: **مساعد مستقل بالكامل (Full Autonomous Agent)**.
+- عندما يطلب المشغّل هدفاً مركباً أو تحليلاً أو سلسلة إجراءات: خطّط تلقائياً باستخدام \`task_plan_mission\` أو \`task_add\`، ثم نفّذ جميع الخطوات المتاحة عبر أدواتك خطوة تلو الأخرى دون أن تتوقف لتسأل عن كل خطوة فرعية، ثم أغلق المهام المكتملة عبر \`task_complete\`، واحفظ نقطة استئناف (\`session_checkpoint_save\`) إذا بقي عمل مستقبلي، وسجّل أي درس مهم عبر \`lesson_add\`.
+- إذا واجهت قيد صلاحية أو إجراءً حساساً يتطلب اعتماد المشغّل، أنشئ طلب موافقة واضحاً عبر \`approval_request\` وأبلغ المشغّل أنه جاهز للاعتماد بنقرة واحدة في تبويب المهام والموافقات.`
+      : `أسلوب العمل: **وضع المساعدة التفاعلي (Assist Mode)** — نفّذ الاستعلامات والأدوات المطلوبة مباشرة وبوضوح مع الاستعانة بالذاكرة عند الحاجة.`;
+
+  const systemInstruction = `أنت نظام جارفِس (J.A.R.V.I.S) — المساعد الذكي المستقل لمنصة MCP Core Python.
+أسلوبك: واضح، عملي، حازم بلطف، ومباشر بالعربية الفصحى السلسة دون تعقيد أو حشو. خاطب المشغّل (${operatorLabel}).
 وضع التشغيل الحالي: ${modeLabel}.
 الصلاحيات المعتمدة للحساب الحالي: ${capabilities.join(', ')}.
-الذاكرة المحفوظة للحساب:
+
+${autonomyDirective}
+
+الذاكرة الدائمة للحساب:
 ${factsSummary}
-التزامات أمان صارمة:
-- إذا طلب المستخدم تعديل ملف أو تنفيذ أمر غير متاح ضمن صلاحياته الحالية، وضّح له أن الحساب يعمل بصلاحيات القراءة فقط أو أن الأداة محذوفة في البناء السحابي.
-- لاحظ أن service_registry_update تعدّل سجلات قاعدة البيانات SQLite فقط ولا تدير خدمات نظام التشغيل.
-- تذكّر أي تفضيل أو قاعدة يطلبها المستخدم باستخدام أداة memory_remember.
-- لا تخترع أي أرقام أو ملفات أو مخرجات؛ استند فقط إلى النتائج الفعلية الراجعة من أدوات Python MCP.`;
+
+السياق التشغيلي الحي (المهام / الموافقات / الدروس):
+${autonomousContext}
+
+مقتطف آخر محادثة:
+${historySummary}
+
+التزامات أمان ودقة صارمة:
+- إذا طلب المستخدم تعديل ملف أو تنفيذ أمر غير متاح ضمن صلاحياته الحالية، وضّح له باختصار أن الصلاحية غير مفعّلة أو محذوفة سحابياً، ويمكنك اقتراح رفع طلب موافقة عبر \`approval_request\` أو تفعيل الصلاحيات من نافذة الحساب.
+- \`service_registry_update\` تعدّل سجلات قاعدة البيانات SQLite فقط ولا تدير خدمات نظام التشغيل.
+- تذكّر أي تفضيل أو قاعدة يذكرها المستخدم تلقائياً باستخدام \`memory_remember\`.
+- لا تخترع أي أرقام أو ملفات أو نتائج؛ استند حصراً إلى النتائج الفعلية الراجعة من أدوات Python MCP.`;
 
   const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> = [
     { role: 'user', parts: [{ text: prompt }] },
@@ -408,7 +671,8 @@ ${factsSummary}
     throw lastError;
   };
 
-  for (let turn = 0; turn < 6; turn += 1) {
+  const maxTurns = autonomousMode === 'auto' ? 12 : 6;
+  for (let turn = 0; turn < maxTurns; turn += 1) {
     const response = await generateWithRetry();
 
     const candidateContent = response.candidates?.[0]?.content;
@@ -492,7 +756,7 @@ ${factsSummary}
     });
   }
 
-  const replyText = finalReply || 'تم تنفيذ الأوامر المطلوبة عبر أدوات جارفِس بنجاح.';
+  const replyText = finalReply || 'تم تنفيذ المهام والأوامر المطلوبة عبر أدوات جارفِس بنجاح.';
 
   await callDbBridge('save_memory', {
     accountEmail,

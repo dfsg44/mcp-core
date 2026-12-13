@@ -1074,6 +1074,74 @@ if __name__ == "__main__":
                 int(payload.get("limit", 20)),
             )
             print(json.dumps({"ok": True, "memories": rows}))
+        elif cmd == "delete_memory":
+            res = delete_memory(
+                payload.get("accountEmail", "admin@mcp-core.local"),
+                payload.get("key", ""),
+            )
+            print(json.dumps({"ok": True, **res}))
+        elif cmd == "list_tasks":
+            rows = list_tasks(
+                payload.get("status", ""),
+                payload.get("project", ""),
+                int(payload.get("limit", 50)),
+            )
+            print(json.dumps({"ok": True, "tasks": rows}))
+        elif cmd == "add_task":
+            task = add_task(
+                title=payload.get("title", ""),
+                description=payload.get("description", ""),
+                project=payload.get("project", "general"),
+                priority=payload.get("priority", "normal"),
+            )
+            print(json.dumps({"ok": True, "task": task}))
+        elif cmd == "complete_task":
+            task = complete_task(
+                int(payload.get("taskId", 0)),
+                payload.get("outcomeNote", ""),
+            )
+            print(json.dumps({"ok": True, "task": task}))
+        elif cmd == "list_approvals":
+            rows = list_approvals(
+                payload.get("status", ""),
+                payload.get("domain", ""),
+                int(payload.get("limit", 50)),
+            )
+            print(json.dumps({"ok": True, "approvals": rows}))
+        elif cmd == "decide_approval":
+            row = decide_approval(
+                payload.get("approvalId", ""),
+                payload.get("decision", ""),
+                payload.get("decidedBy", "operator-ui"),
+                payload.get("note", ""),
+            )
+            print(json.dumps({"ok": True, "approval": row}))
+        elif cmd == "list_checkpoints":
+            rows = get_checkpoints(
+                payload.get("sessionId", ""),
+                payload.get("status", ""),
+                int(payload.get("limit", 15)),
+            )
+            print(json.dumps({"ok": True, "checkpoints": rows}))
+        elif cmd == "ack_checkpoint":
+            row = ack_checkpoint(payload.get("checkpointId", ""))
+            print(json.dumps({"ok": True, "checkpoint": row}))
+        elif cmd == "list_lessons":
+            rows = list_lessons(
+                payload.get("category", ""),
+                int(payload.get("limit", 25)),
+            )
+            print(json.dumps({"ok": True, "lessons": rows}))
+        elif cmd == "radar":
+            email = payload.get("accountEmail", "admin@mcp-core.local")
+            print(json.dumps({
+                "ok": True,
+                "tasks": list_tasks(limit=30),
+                "approvals": list_approvals(limit=30),
+                "checkpoints": get_checkpoints(limit=15),
+                "lessons": list_lessons(limit=20),
+                "facts": get_memories(email, "fact", 25),
+            }))
         elif cmd == "list_directives":
             print(json.dumps({"ok": True, "directives": list_directives()}))
         elif cmd == "mark_directive":

@@ -549,6 +549,106 @@ export function createMcpApp(options: CreateMcpAppOptions = {}): Express {
     }
   });
 
+  apiRouter.delete('/ai/memory', blockInPublicMode, validateQuery(schemas.aiMemoryDeleteQuery), async (_req, res) => {
+    try {
+      const q = res.locals.validatedQuery as { accountEmail: string; key: string };
+      const data = await callDbBridge<Record<string, unknown>>('delete_memory', {
+        accountEmail: q.accountEmail,
+        key: q.key,
+      });
+      res.json({ ok: true, ...data });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  apiRouter.get('/autonomous/radar', validateQuery(schemas.aiMemoryQuery), async (_req, res) => {
+    try {
+      const q = res.locals.validatedQuery as { accountEmail: string };
+      const data = await callDbBridge<Record<string, unknown>>('radar', { accountEmail: q.accountEmail });
+      res.json({ ok: true, ...data });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  apiRouter.post('/autonomous/tasks', blockInPublicMode, validateBody(schemas.autonomousTaskBody), async (req, res) => {
+    try {
+      const body = req.body as {
+        action: 'add' | 'complete';
+        title?: string;
+        description?: string;
+        priority?: string;
+        taskId?: number;
+        outcomeNote?: string;
+      };
+      if (body.action === 'add') {
+        if (!body.title) {
+          res.status(400).json({ ok: false, error: 'عنوان المهمة مطلوب.' });
+          return;
+        }
+        const data = await callDbBridge<Record<string, unknown>>('add_task', {
+          title: body.title,
+          description: body.description || '',
+          priority: body.priority || 'normal',
+        });
+        res.json({ ok: true, ...data });
+        return;
+      }
+      if (!body.taskId) {
+        res.status(400).json({ ok: false, error: 'معرف المهمة مطلوب للإكمال.' });
+        return;
+      }
+      const data = await callDbBridge<Record<string, unknown>>('complete_task', {
+        taskId: body.taskId,
+        outcomeNote: body.outcomeNote || 'تم الإكمال عبر لوحة المهام',
+      });
+      res.json({ ok: true, ...data });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  apiRouter.post(
+    '/autonomous/approvals',
+    blockInPublicMode,
+    validateBody(schemas.autonomousApprovalBody),
+    async (req, res) => {
+      try {
+        const { approvalId, decision, note } = req.body as {
+          approvalId: string;
+          decision: 'approved' | 'rejected';
+          note?: string;
+        };
+        const decidedBy = resolveRequestAccountEmail(req);
+        const data = await callDbBridge<Record<string, unknown>>('decide_approval', {
+          approvalId,
+          decision,
+          decidedBy,
+          note: note || '',
+        });
+        res.json({ ok: true, ...data });
+      } catch (err) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+    },
+  );
+
+  apiRouter.post(
+    '/autonomous/checkpoints/ack',
+    blockInPublicMode,
+    validateBody(schemas.autonomousCheckpointBody),
+    async (req, res) => {
+      try {
+        const { checkpointId } = req.body as { checkpointId: string };
+        const data = await callDbBridge<Record<string, unknown>>('ack_checkpoint', { checkpointId });
+        res.json({ ok: true, ...data });
+      } catch (err) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+    },
+  );
+
   apiRouter.post(
     '/ai/execute',
     enforceJsonSizeLimit(64 * 1024),
@@ -557,16 +657,18 @@ export function createMcpApp(options: CreateMcpAppOptions = {}): Express {
     validateBody(schemas.aiExecuteBody),
     async (req, res) => {
       try {
-        const { prompt, accountEmail, accountName, directiveId } = req.body as {
+        const { prompt, accountEmail, accountName, directiveId, autonomousMode } = req.body as {
           prompt: string;
           accountEmail?: string;
           accountName?: string;
           directiveId?: string;
+          autonomousMode?: 'auto' | 'assist';
         };
         const result = await runAiBrainCommand(
           prompt,
           accountEmail || 'admin@mcp-core.local',
           accountName,
+          autonomousMode || 'auto',
         );
         if (directiveId) {
           await callDbBridge('mark_directive', { directiveId, status: 'ok' }).catch(() => undefined);

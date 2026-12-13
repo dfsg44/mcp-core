@@ -3,16 +3,14 @@ import { TopBar } from './components/TopBar';
 import { AuthGate } from './components/AuthGate';
 import { AccountModal } from './components/AccountModal';
 import { AiBrainView } from './components/AiBrainView';
-import { FilesTerminalView } from './components/FilesTerminalView';
-import { DatabaseView } from './components/DatabaseView';
-import { ServicesLogsView } from './components/ServicesLogsView';
-import { CloudInstallerView } from './components/CloudInstallerView';
+import { MissionsMemoryView } from './components/MissionsMemoryView';
+import { SystemToolsView } from './components/SystemToolsView';
 import type { BuildMode, CapabilityId } from './lib/mcp-policy';
 import type {
   AccountRecord,
   AiExecutionHistoryItem,
+  AutonomousRadarData,
   JarvisDirective,
-  JarvisMemoryItem,
   SecurityPosture,
   SystemMetrics,
   WorkspaceTab,
@@ -22,12 +20,21 @@ const ACTIVE_ACCOUNT_STORAGE_KEY = 'mcp_core_remembered_account_email';
 
 export type AuthFetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+const EMPTY_RADAR: AutonomousRadarData = {
+  tasks: [],
+  approvals: [],
+  checkpoints: [],
+  lessons: [],
+  facts: [],
+};
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('ai-brain');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('assistant');
   const [authRequired, setAuthRequired] = useState<boolean | null>(null);
   const [bootMode, setBootMode] = useState<BuildMode>('cloud');
   const [bearerToken, setBearerToken] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [autonomousMode, setAutonomousMode] = useState<'auto' | 'assist'>('auto');
 
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [security, setSecurity] = useState<SecurityPosture | null>(null);
@@ -36,7 +43,7 @@ export default function App() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [aiHistory, setAiHistory] = useState<AiExecutionHistoryItem[]>([]);
   const [directives, setDirectives] = useState<JarvisDirective[]>([]);
-  const [memories, setMemories] = useState<JarvisMemoryItem[]>([]);
+  const [radar, setRadar] = useState<AutonomousRadarData>(EMPTY_RADAR);
 
   const authFetch: AuthFetchFn = useCallback(
     async (input, init) => {
@@ -47,7 +54,7 @@ export default function App() {
       const res = await fetch(input, { ...init, headers });
       if (res.status === 401 && authRequired) {
         setBearerToken(null);
-        setAuthError('انتهت صلاحية الرمز أو تم رفض المصادقة (401). يرجى إعادة إدخال Bearer Token.');
+        setAuthError('انتهت الجلسة. يرجى إعادة إدخال رمز الوصول.');
       }
       return res;
     },
@@ -81,12 +88,18 @@ export default function App() {
     }
   }
 
-  async function loadMemory(email: string, fetcher: AuthFetchFn = authFetch) {
-    const res = await fetcher(`/api/ai/memory?accountEmail=${encodeURIComponent(email)}`);
+  async function loadRadar(email: string, fetcher: AuthFetchFn = authFetch) {
+    const res = await fetcher(`/api/autonomous/radar?accountEmail=${encodeURIComponent(email)}`);
     if (!res.ok) return;
     const data = await res.json();
     if (data.ok) {
-      setMemories(data.facts || []);
+      setRadar({
+        tasks: data.tasks || [],
+        approvals: data.approvals || [],
+        checkpoints: data.checkpoints || [],
+        lessons: data.lessons || [],
+        facts: data.facts || [],
+      });
     }
   }
 
@@ -103,7 +116,7 @@ export default function App() {
     if (match) {
       setActiveAccount(match);
       localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, match.email);
-      void loadMemory(match.email, fetcher);
+      void loadRadar(match.email, fetcher);
     }
   }
 
@@ -124,7 +137,7 @@ export default function App() {
     };
     const res = await testFetcher('/api/system/security');
     if (res.status === 401) {
-      throw new Error('رمز الوصول غير صحيح أو مرفوض (401 Unauthorized).');
+      throw new Error('رمز الوصول غير صحيح.');
     }
     if (!res.ok) {
       throw new Error(`تعذر التحقق من الجلسة (HTTP ${res.status}).`);
@@ -142,7 +155,7 @@ export default function App() {
     setBearerToken(null);
     setAccounts([]);
     setActiveAccount(null);
-    setMemories([]);
+    setRadar(EMPTY_RADAR);
     setAiHistory([]);
     setAuthError(null);
   }
@@ -160,7 +173,7 @@ export default function App() {
     const created: AccountRecord = data.account;
     setActiveAccount(created);
     localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, created.email);
-    await Promise.all([loadAccounts(), loadMemory(created.email)]);
+    await Promise.all([loadAccounts(), loadRadar(created.email)]);
   }
 
   async function handleApproveCapabilities(email: string, capabilities: CapabilityId[]) {
@@ -200,21 +213,65 @@ export default function App() {
   function handleSwitchAccount(account: AccountRecord) {
     setActiveAccount(account);
     localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, account.email);
-    void loadMemory(account.email);
+    void loadRadar(account.email);
   }
 
+  const currentEmail = activeAccount?.email || 'admin@mcp-core.local';
+
   async function handleSaveMemory(key: string, value: string) {
-    const email = activeAccount?.email || 'admin@mcp-core.local';
     await authFetch('/api/ai/memory', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        accountEmail: email,
-        key,
-        value,
-      }),
+      body: JSON.stringify({ accountEmail: currentEmail, key, value }),
     });
-    await loadMemory(email);
+    await loadRadar(currentEmail);
+  }
+
+  async function handleDeleteMemory(key: string) {
+    await authFetch(
+      `/api/ai/memory?accountEmail=${encodeURIComponent(currentEmail)}&key=${encodeURIComponent(key)}`,
+      { method: 'DELETE' },
+    );
+    await loadRadar(currentEmail);
+  }
+
+  async function handleAddTask(title: string) {
+    await authFetch('/api/autonomous/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add', title }),
+    });
+    await loadRadar(currentEmail);
+  }
+
+  async function handleCompleteTask(taskId: number) {
+    await authFetch('/api/autonomous/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'complete', taskId }),
+    });
+    await loadRadar(currentEmail);
+  }
+
+  async function handleDecideApproval(approvalId: string, decision: 'approved' | 'rejected') {
+    await authFetch('/api/autonomous/approvals', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-account-email': currentEmail,
+      },
+      body: JSON.stringify({ approvalId, decision }),
+    });
+    await loadRadar(currentEmail);
+  }
+
+  async function handleAckCheckpoint(checkpointId: string) {
+    await authFetch('/api/autonomous/checkpoints/ack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checkpointId }),
+    });
+    await loadRadar(currentEmail);
   }
 
   async function handleExecuteAiPrompt(
@@ -222,16 +279,16 @@ export default function App() {
     directiveId?: string,
   ): Promise<AiExecutionHistoryItem | undefined> {
     const id = `${Date.now()}`;
-    const email = activeAccount?.email || 'admin@mcp-core.local';
     try {
       const res = await authFetch('/api/ai/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt,
-          accountEmail: email,
+          accountEmail: currentEmail,
           accountName: activeAccount?.name,
           directiveId,
+          autonomousMode,
         }),
       });
       const data = await res.json();
@@ -243,7 +300,7 @@ export default function App() {
           model: security?.geminiModels.primary || 'gemini-4-hydrogen',
           steps: [],
           createdAt: new Date().toISOString(),
-          error: data.error || 'فشل تنفيذ الأمر عبر جارفِس',
+          error: data.error || 'تعذر تنفيذ الأمر',
         };
         setAiHistory((prev) => [failedItem, ...prev]);
         return failedItem;
@@ -258,7 +315,7 @@ export default function App() {
       };
       setAiHistory((prev) => [successItem, ...prev]);
       void refreshMetrics();
-      void loadMemory(email);
+      void loadRadar(currentEmail);
       if (directiveId) void loadDirectives();
       return successItem;
     } catch (err) {
@@ -296,6 +353,8 @@ export default function App() {
   }, []);
 
   const isLocked = authRequired === null || (authRequired && !bearerToken);
+  const pendingApprovals = radar.approvals.filter((a) => a.status === 'pending');
+  const openTasks = radar.tasks.filter((t) => t.status !== 'done');
 
   return (
     <div id="top" className="min-h-screen bg-slate-50 text-slate-900">
@@ -303,45 +362,55 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         activeAccount={activeAccount}
+        pendingApprovalsCount={pendingApprovals.length}
         onOpenAccountModal={() => setAccountModalOpen(true)}
         showLockButton={Boolean(authRequired && bearerToken)}
         onLockSession={handleLockSession}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6">
         {authRequired === null ? (
-          <div className="mx-auto mt-12 max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-600">
-            جارٍ فحص حالة بوابة MCP...
+          <div className="mx-auto mt-12 max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-600">
+            جارٍ الاتصال بالمساعد...
           </div>
         ) : isLocked ? (
           <AuthGate buildMode={bootMode} errorMessage={authError} onUnlock={handleUnlockWithToken} />
         ) : (
           <>
-            {activeTab === 'ai-brain' && (
+            {activeTab === 'assistant' && (
               <AiBrainView
-                metrics={metrics}
                 security={security}
                 activeAccount={activeAccount}
                 history={aiHistory}
                 directives={directives}
-                memories={memories}
+                openTasks={openTasks}
+                pendingApprovals={pendingApprovals}
+                autonomousMode={autonomousMode}
+                onChangeAutonomousMode={setAutonomousMode}
+                onOpenMissions={() => setActiveTab('missions')}
                 authFetch={authFetch}
                 onExecutePrompt={handleExecuteAiPrompt}
-                onRefreshMetrics={() => refreshMetrics()}
-                onSaveMemory={handleSaveMemory}
               />
             )}
-            {activeTab === 'files-terminal' && (
-              <FilesTerminalView activeAccount={activeAccount} security={security} authFetch={authFetch} />
+            {activeTab === 'missions' && (
+              <MissionsMemoryView
+                radar={radar}
+                onRefresh={() => loadRadar(currentEmail)}
+                onAddTask={handleAddTask}
+                onCompleteTask={handleCompleteTask}
+                onDecideApproval={handleDecideApproval}
+                onAckCheckpoint={handleAckCheckpoint}
+                onSaveMemory={handleSaveMemory}
+                onDeleteMemory={handleDeleteMemory}
+              />
             )}
-            {activeTab === 'database' && (
-              <DatabaseView activeAccount={activeAccount} security={security} authFetch={authFetch} />
-            )}
-            {activeTab === 'services-logs' && (
-              <ServicesLogsView metrics={metrics} activeAccount={activeAccount} security={security} authFetch={authFetch} />
-            )}
-            {activeTab === 'cloud-install' && (
-              <CloudInstallerView activeAccount={activeAccount} security={security} authFetch={authFetch} />
+            {activeTab === 'tools' && (
+              <SystemToolsView
+                metrics={metrics}
+                activeAccount={activeAccount}
+                security={security}
+                authFetch={authFetch}
+              />
             )}
           </>
         )}

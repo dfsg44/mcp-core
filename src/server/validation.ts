@@ -90,15 +90,40 @@ export const schemas = {
     value: z.string().trim().min(1, 'Value is required').max(2000),
   }),
 
+  aiMemoryDeleteQuery: z.object({
+    accountEmail: z.string().trim().email().max(120).optional().default('admin@mcp-core.local'),
+    key: z.string().trim().min(1, 'Key is required').max(100),
+  }),
+
   aiExecuteBody: z.object({
     prompt: z.string().trim().min(1, 'يرجى إدخال أمر أو سؤال لجارفِس').max(4000),
     accountEmail: z.string().trim().email().max(120).optional(),
     accountName: z.string().trim().max(80).optional(),
     directiveId: z.string().trim().max(80).optional(),
+    autonomousMode: z.enum(['auto', 'assist']).optional().default('auto'),
   }),
 
   aiSpeakBody: z.object({
     text: z.string().trim().min(1, 'No speakable text provided').max(1000),
+  }),
+
+  autonomousTaskBody: z.object({
+    action: z.enum(['add', 'complete']),
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(2000).optional().default(''),
+    priority: z.enum(['low', 'normal', 'high', 'urgent']).optional().default('normal'),
+    taskId: z.coerce.number().int().positive().optional(),
+    outcomeNote: z.string().trim().max(1000).optional().default(''),
+  }),
+
+  autonomousApprovalBody: z.object({
+    approvalId: z.string().trim().min(4).max(40),
+    decision: z.enum(['approved', 'rejected']),
+    note: z.string().trim().max(400).optional().default(''),
+  }),
+
+  autonomousCheckpointBody: z.object({
+    checkpointId: z.string().trim().min(4).max(40),
   }),
 
   cloudDaemonBody: z.object({

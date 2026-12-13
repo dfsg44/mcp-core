@@ -4,8 +4,8 @@
   "version": "1.2.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
+    "dev": "tsx server.ts --host 0.0.0.0",
+    "start": "tsx server.ts --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
